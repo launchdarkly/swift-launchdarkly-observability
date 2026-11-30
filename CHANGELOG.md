@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.57.2](https://github.com/launchdarkly/swift-launchdarkly-observability/compare/0.57.1...0.57.2) (2026-11-30)
+
+
+### Bug Fixes
+
+* Initialize the current replay session when it changes during initialization ([#299](https://github.com/launchdarkly/swift-launchdarkly-observability/issues/299)) ([a584931](https://github.com/launchdarkly/swift-launchdarkly-observability/commit/a5849317b19b638b57e276d77139e085fe02db93))
+
 ## [0.57.1](https://github.com/launchdarkly/swift-launchdarkly-observability/compare/0.57.0...0.57.1) (2026-11-24)
 
 
