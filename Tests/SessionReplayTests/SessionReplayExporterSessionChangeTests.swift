@@ -20,7 +20,7 @@ struct SessionReplayExporterSessionChangeTests {
 
         sessionManager.start(sessionId: "host-session", isCustomSession: true)
         // Lets the exporter observe the new session before the held request completes.
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(nanoseconds: 200_000_000)
         await backend.releaseInitialize()
         await preparing.value
 
@@ -62,14 +62,14 @@ struct SessionReplayExporterSessionChangeTests {
         return SessionReplayExporter(context: context, replayApiService: apiService, title: "test", appLaunchSignal: nil)
     }
 
-    private func waitUntil(timeout: Duration = .seconds(5), _ condition: () async -> Bool) async throws {
-        let deadline = ContinuousClock.now + timeout
+    private func waitUntil(timeout: TimeInterval = 5, _ condition: () async -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
         while !(await condition()) {
-            guard ContinuousClock.now < deadline else {
+            guard Date() < deadline else {
                 Issue.record("Timed out waiting for condition")
                 return
             }
-            try await Task.sleep(for: .milliseconds(10))
+            try await Task.sleep(nanoseconds: 10_000_000)
         }
     }
 }
@@ -84,7 +84,9 @@ private final class FakeSessionManager: SessionManaging, @unchecked Sendable {
     }
 
     var sessionInfo: SessionInfo {
-        lock.withLock { _sessionInfo }
+        lock.lock()
+        defer { lock.unlock() }
+        return _sessionInfo
     }
 
     func publisher() -> AnyPublisher<SessionInfo, Never> {
@@ -93,7 +95,9 @@ private final class FakeSessionManager: SessionManaging, @unchecked Sendable {
 
     func start(sessionId: String, isCustomSession: Bool) {
         let info = SessionInfo(id: sessionId, startTime: Date())
-        lock.withLock { _sessionInfo = info }
+        lock.lock()
+        _sessionInfo = info
+        lock.unlock()
         subject.send(info)
     }
 }
