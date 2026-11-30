@@ -127,26 +127,35 @@ actor SessionReplayExporter: EventExporting {
     /// and identifies the session.
     private func performInitialization() async throws {
         do {
-            // Re-checked because starting this task is itself a suspension point, so a refusal can
-            // arrive between the caller's check and this body.
-            guard !hasFailedUnrecoverably, let sessionInfo else {
-                return
-            }
-            
-            let session = try await initializeSession(sessionSecureId: sessionInfo.id)
-            // Accepting the session is the recording verdict on its own: releasing it here rather than
-            // after `identifySession` keeps a transient identify failure from withholding screenshots.
-            // An unrecoverable identify failure still refuses the launch, through the catch below.
-            report(.allowed)
+            while true {
+                // Re-checked because starting this task is itself a suspension point, so a refusal can
+                // arrive between the caller's check and this body.
+                guard !hasFailedUnrecoverably, let sessionInfo else {
+                    return
+                }
 
-            var identifyPayload = self.identifyPayload
-            if identifyPayload == nil {
-                identifyPayload = await IdentifyItemPayload(options: context.observabilityContext.options, sessionAttributes: context.observabilityContext.sessionAttributes, timestamp: Date().timeIntervalSince1970, sessionId: sessionInfo.id)
+                let session = try await initializeSession(sessionSecureId: sessionInfo.id)
+                // Accepting the session is the recording verdict on its own: releasing it here rather than
+                // after `identifySession` keeps a transient identify failure from withholding screenshots.
+                // An unrecoverable identify failure still refuses the launch, through the catch below.
+                report(.allowed)
+
+                var identifyPayload = self.identifyPayload
+                if identifyPayload == nil {
+                    identifyPayload = await IdentifyItemPayload(options: context.observabilityContext.options, sessionAttributes: context.observabilityContext.sessionAttributes, timestamp: Date().timeIntervalSince1970, sessionId: sessionInfo.id)
+                }
+                if let identifyPayload {
+                    try await identifySession(sessionSecureId: session.secureId, userObject: identifyPayload.attributes)
+                }
+
+                if self.sessionInfo?.id == sessionInfo.id {
+                    initializedSession = session
+                    return
+                }
+                // The session changed while the requests above were in flight (e.g. a host that starts
+                // observability with its own session id right after replay starts). Adopting this result
+                // would push every later payload to the previous session, so initialize the current one.
             }
-            if let identifyPayload {
-                try await identifySession(sessionSecureId: session.secureId, userObject: identifyPayload.attributes)
-            }
-            initializedSession = session
         } catch {
             initializedSession = nil
             os_log("%{public}@", log: log, type: .error, "Failed to initialize Session Replay:\n\(error)")
