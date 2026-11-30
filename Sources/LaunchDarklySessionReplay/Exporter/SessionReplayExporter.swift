@@ -19,7 +19,7 @@ actor SessionReplayExporter: EventExporting {
     private var eventGenerator: RRWebEventGenerator
     private var log: OSLog
     private var initializedSession: InitializeSessionResponse?
-    private var sessionInfo: SessionInfo?
+    private(set) var sessionInfo: SessionInfo?
     private var sessionCancellable: AnyCancellable?
     private var shouldWakeUpSession = true
     /// The process-launch signal, injected at construction (resolved before the exporter exists).

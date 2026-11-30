@@ -19,8 +19,9 @@ struct SessionReplayExporterSessionChangeTests {
         try await waitUntil { await backend.isHoldingInitialize }
 
         sessionManager.start(sessionId: "host-session", isCustomSession: true)
-        // Lets the exporter observe the new session before the held request completes.
-        try await Task.sleep(nanoseconds: 200_000_000)
+        // The exporter applies session changes from an unstructured task, which a busy runner can
+        // delay well past the held request; release it only once the change has landed.
+        try await waitUntil { await exporter.sessionInfo?.id == "host-session" }
         await backend.releaseInitialize()
         await preparing.value
 
@@ -62,7 +63,7 @@ struct SessionReplayExporterSessionChangeTests {
         return SessionReplayExporter(context: context, replayApiService: apiService, title: "test", appLaunchSignal: nil)
     }
 
-    private func waitUntil(timeout: TimeInterval = 5, _ condition: () async -> Bool) async throws {
+    private func waitUntil(timeout: TimeInterval = 30, _ condition: () async -> Bool) async throws {
         let deadline = Date().addingTimeInterval(timeout)
         while !(await condition()) {
             guard Date() < deadline else {
